@@ -1,0 +1,26 @@
+# Local boards, local paths and build products
+.local/
+__pycache__/
+*.py[cod]
+.venv/
+*.log
+*.tmp
+*.kicad_*
+*.kicad-*
+*.step
+*.STEP
+*.glb
+*.zip
+*.routeview.json
+*.review.html
+*-changes.csv
+*-routes.csv
+*-trial-*.png
+*-current-*.png
+*-before-*.png
+*-diff-*.png
+build/
+dist/
+.vscode/
+.idea/
+.DS_Store

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RouteView · KiCad 布局与试走</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c827c'/%3E%3Cpath d='M7 23v-7l7-7h10M14 23l9-9' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 24v-8l9-9h10M14 24l10-10"/><circle cx="24" cy="7" r="2.4"/><circle cx="5" cy="25" r="2.4"/><circle cx="24" cy="14" r="2.4"/><circle cx="14" cy="24" r="2.4"/></svg>RouteView</div>
+  <div class="filename"><span id="file">布局与试走</span><span id="modeTag">本机</span></div>
+  <div id="searchBox"><span data-icon="search"></span><input type="search" id="search" autocomplete="off" placeholder="查找位号、型号或网络" aria-label="查找位号、型号或网络"><kbd>Ctrl K</kbd>
+    <div id="results" class="popup" hidden></div>
+  </div>
+  <div id="actions">
+    <button id="files" data-icon="folder">文件<span data-icon="down"></span></button>
+    <button id="reload" class="icon" title="重新读取源文件" data-icon="refresh" aria-label="重新载入"></button>
+    <button id="exports" class="accent" data-icon="download">导出<span data-icon="down"></span></button>
+    <section id="filesMenu" class="popup menu" hidden>
+      <button data-file="board" data-icon="folder">打开 PCB</button>
+      <button data-file="compare" data-icon="compare">选择对照板</button>
+      <button data-file="trial" data-icon="route">导入试走 JSON / ZIP</button>
+      <div class="divider"></div>
+      <button data-clear="compare">移除对照板</button>
+      <button data-clear="trial">清空试走</button>
+    </section>
+    <section id="exportMenu" class="popup menu" hidden>
+      <button data-save="snapshot" data-icon="document">离线审阅 HTML</button>
+      <button data-save="image" data-icon="image">当前视图 PNG</button>
+      <button data-save="csv" data-icon="table">布局变更 CSV</button>
+      <button data-save="nets" data-icon="table">试走网络 CSV</button>
+      <button data-save="json" data-icon="route">试走方案 JSON</button>
+      <button data-save="archive" data-icon="box">KiCad 试走副本 ZIP</button>
+    </section>
+  </div>
+</header>
+<div id="notice" hidden><span></span><button data-action="reload">重新载入</button><button data-action="dismiss" aria-label="关闭提示" data-icon="close"></button></div>
+<section id="empty">
+  <div><span data-icon="board"></span><h1>打开 KiCad 板图</h1><p>查看器件和走线，比较两个版本，或导入试走方案。</p>
+  <button data-file="board" class="primary" data-icon="folder">选择 .kicad_pcb 文件</button>
+  <p class="sub">仅在本机处理，源 PCB 保持只读。</p></div>
+</section>
+<section id="tools" hidden>
+  <div class="segments" id="versions">
+    <button data-view="trial" data-icon="route">试走预览</button>
+    <button data-view="current" data-icon="board">当前布局</button>
+    <button data-view="before" data-icon="clock">调整前</button>
+    <button data-view="diff" data-icon="compare">变更对比</button>
+  </div>
+  <div class="selects">
+    <label class="select" title="按原理图模块或网络类定位"><span data-icon="target"></span><select id="region" aria-label="区域"></select></label>
+    <label class="select" title="铜层与板面投影"><span data-icon="layers"></span><select id="layer" aria-label="板面投影"></select></label>
+    <button id="mirror" class="icon" title="左右镜像。默认沿用 KiCad 正视坐标" data-icon="mirror" aria-label="左右镜像"></button>
+  </div>
+  <div class="spacer"></div>
+  <button id="run" class="run" data-icon="shield">运行检查</button>
+  <button id="togglePanel" class="icon" title="显示或隐藏审阅面板" data-icon="panel" aria-label="显示或隐藏审阅面板"></button>
+</section>
+<main hidden>
+  <section id="stage">
+    <div id="viewport">
+      <canvas id="canvas" tabindex="0" aria-label="PCB 布局与走线，滚轮缩放，拖动平移，单击选择"></canvas>
+      <canvas id="feedback" aria-hidden="true"></canvas>
+      <div id="viewTools" class="floating">
+        <button id="fit" title="全板适配 (F)" aria-label="全板适配" data-icon="fit"></button>
+        <button id="zoomIn" title="放大 (+)" aria-label="放大" data-icon="plus"></button>
+        <button id="zoomOut" title="缩小 (-)" aria-label="缩小" data-icon="minus"></button>
+        <span></span>
+        <button id="measure" title="测距 (M)" aria-label="测距" data-icon="ruler"></button>
+        <button id="options" title="显示选项" aria-label="显示选项" data-icon="tune"></button>
+      </div>
+      <div id="optionMenu" class="popup menu" hidden></div>
+      <div id="chip" hidden></div>
+      <div id="hint" hidden></div>
+      <div id="tooltip" hidden></div>
+      <div id="scale"><span></span><i></i></div>
+      <div id="statusTag"></div>
+    </div>
+    <div id="legend"></div>
+  </section>
+  <aside>
+    <nav>
+      <button data-tab="summary">概览</button>
+      <button data-tab="changes">变更</button>
+      <button data-tab="trial">试走</button>
+      <button data-tab="drc">检查<i id="alert"></i></button>
+    </nav>
+    <div id="panel"></div>
+  </aside>
+</main>
+<footer>
+  <span class="online" id="connection">本机</span>
+  <span id="cursor">X —　Y —</span><span id="zoom">100%</span>
+  <div class="spacer"></div>
+  <span id="status"></span>
+  <button id="help" data-icon="keyboard">快捷键</button>
+</footer>
+<div id="toast" role="status" hidden></div>
+<div id="busy" hidden><div><i></i><span>读取板图…</span></div></div>
+<dialog id="shortcuts"><div class="row"><h2>操作与快捷键</h2><button class="icon" data-action="close-help" aria-label="关闭" data-icon="close"></button></div>
+  <div class="keys"><span>缩放 / 平移</span><b>滚轮 / 拖动</b><span>选择 / 放大器件</span><b>单击 / 双击</b>
+  <span>查找位号、型号、网络</span><b>Ctrl K　或　/</b>
+  <span>全板适配 / 测距</span><b>F　/　M</b><span>顶层 / 底层 / 全部</span><b>T　/　B　/　A</b>
+  <span>试走 / 当前 / 调整前 / 变更</span><b>1　2　3　4</b><span>取消选择或当前操作</span><b>Esc</b></div>
+  <p class="muted">切换板面时保留 KiCad 正视坐标。需要焊接视角时可开启左右镜像。</p>
+</dialog>
+<script>
+"use strict";
+const boot=/*BOOT*/;
+/*CODE*/
+</script>
+</body>
+</html>
