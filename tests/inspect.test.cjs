@@ -109,3 +109,27 @@ test('pagination reports total before slicing and rejects invalid filters',()=>{
     assert.throws(()=>query(i,{command:'nets',...opt}));
   }
 });
+
+test('protocol group expands across series-bridged differential chains',()=>{
+  const raw=sample();
+  raw.nets={...raw.nets,'/D+':'Default','/D-':'Default','/USB_D+':'Default','/USB_D-':'Default'};
+  raw.parts.push(
+    {id:'r1',ref:'R16',val:'27r',lib:'Resistor_SMD:R_0402_1005Metric',side:'F.Cu',angle:0,at:[0,0],sheet:'',locked:false,dnp:false,box:[0,0,1,1],
+      pads:[{id:'p1',pin:'1',net:'/USB_D+',at:[0,0],layers:['F.Cu']},{id:'p2',pin:'2',net:'/D+',at:[1,0],layers:['F.Cu']}]},
+    {id:'r2',ref:'R17',val:'27r',lib:'Resistor_SMD:R_0402_1005Metric',side:'F.Cu',angle:0,at:[0,2],sheet:'',locked:false,dnp:false,box:[0,2,1,3],
+      pads:[{id:'p3',pin:'1',net:'/USB_D-',at:[0,2],layers:['F.Cu']},{id:'p4',pin:'2',net:'/D-',at:[1,2],layers:['F.Cu']}]},
+    {id:'u3',ref:'U3',val:'MCU',lib:'Package_QFP:QFN-56',side:'F.Cu',angle:0,at:[5,0],sheet:'',locked:false,dnp:false,box:[4,0,6,2],
+      pads:[{id:'p5',pin:'46',net:'/D-',at:[4,0],layers:['F.Cu']},{id:'p6',pin:'47',net:'/D+',at:[4,1],layers:['F.Cu']}]},
+    {id:'j1',ref:'USB1',val:'TYPE-C',lib:'Connector_USB:TYPE-C',side:'F.Cu',angle:0,at:[-5,0],sheet:'',locked:false,dnp:false,box:[-6,0,-4,2],
+      pads:[{id:'p7',pin:'5',net:'/USB_D-',at:[-4,0],layers:['F.Cu']},{id:'p8',pin:'6',net:'/USB_D+',at:[-4,1],layers:['F.Cu']}]},
+  );
+  const i=indexBoard(raw);
+  const names=query(i,{command:'nets',group:'usb'}).rows.map(r=>r.name);
+  assert.ok(names.includes('/USB_D+'));
+  assert.ok(names.includes('/USB_D-'));
+  assert.ok(names.includes('/D+'));
+  assert.ok(names.includes('/D-'));
+  const sec=query(i,{command:'pairs',group:'usb',sections:true});
+  assert.ok(sec.rows.some(r=>r.positive[0]==='/USB_D+'&&r.negative[0]==='/USB_D-'));
+  assert.ok(sec.rows.some(r=>r.positive[0]==='/D+'&&r.negative[0]==='/D-'));
+});

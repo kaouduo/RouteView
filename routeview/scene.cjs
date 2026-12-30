@@ -38,7 +38,7 @@ function makeScene(index,old,opts){
       if(nets.length&&!nets.includes(n.name)||namedGroup&&!n.groups.includes(group)||
         match&&![n.name,n.cls].some(s=>s.toLowerCase().includes(match.toLowerCase())))continue;
       wanted.add(n.name);
-      if(!single&&(nets.length||match)&&chains.has(n.name)){
+      if(!single&&(nets.length||match||namedGroup)&&chains.has(n.name)){
         const {a,b}=chains.get(n.name);
         for(const name of [...a,...b])wanted.add(name);
       }

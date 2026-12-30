@@ -117,7 +117,7 @@ def footprint(f, stack):
 
 def via_obj(v, stack):
     widths = {k.LayerName(i): mm(v.GetWidth(i)) for i in stack if v.GetLayerSet().Contains(i)}
-    result = dict(net=v.GetNetname(), at=point(v.GetPosition()), w=max(widths.values()),
+    result = dict(net=v.GetNetname(), at=point(v.GetPosition()), w=max(widths.values(), default=mm(v.GetWidth())),
                   drill=mm(v.GetDrillValue()), layers=list(widths))
     if len(set(widths.values())) > 1:
         result['widths'] = widths
@@ -180,6 +180,7 @@ def extract(b):
                  minWidth=mm(ds.m_TrackMinWidth), minHole=mm(ds.m_MinThroughDrill),
                  minVia=mm(ds.m_ViasMinSize), ring=mm(ds.m_ViasMinAnnularWidth),
                  holeClearance=mm(ds.m_HoleClearance), holeToHole=mm(ds.m_HoleToHoleMin))
+    b.BuildConnectivity()
     return dict(box=bounds, outline=areas, layers=layers, parts=parts, tracks=tracks, vias=vias, zones=zones,
                 art=drawings, nets=net_classes, rules=rules, version=k.GetBuildVersion(),
                 unconnected=b.GetConnectivity().GetUnconnectedCount(False))
@@ -212,7 +213,7 @@ def add_overlay(board, overlay):
 def verify(board, overlay):
     board.BuildConnectivity()
     co = board.GetConnectivity()
-    requested = {r["net"] for r in overlay["tracks"]}
+    requested = {r["net"] for r in overlay["tracks"]} | {v["net"] for v in overlay["vias"]}
     pads = {n: [] for n in requested}
     for f in board.GetFootprints():
         for p in f.Pads():

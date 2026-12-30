@@ -91,7 +91,8 @@ def _drills(folder, board):
                 hits += 1
                 slots += slot
         files.append(dict(path=path.name, type=role[4], first=first, last=last, hits=hits, slots=slots))
-    if not {"PTH", "NPTH"} <= {f["type"] for f in files} or expected.keys() != actual.keys():
+    required_types = {"PTH" if plated else "NPTH" for plated, _, _, _ in expected}
+    if not required_types <= {f["type"] for f in files} or expected.keys() != actual.keys():
         raise RuntimeError("PTH / NPTH 钻孔文件不完整，或钻孔层对、槽孔与板图不符")
     for key, widths in expected.items():
         # KiCad's metric Excellon tools are rounded to three decimal places.
