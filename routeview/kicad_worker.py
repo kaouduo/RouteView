@@ -225,6 +225,20 @@ def verify(board, overlay):
     return dict(connected=nets, unconnected=co.GetUnconnectedCount(False), tracks=len(board.GetTracks()))
 
 
+def bom_fields(b):
+    # Keep procurement metadata out of ordinary viewer snapshots.
+    items = []
+    for fp in b.GetFootprints():
+        lib = fp.GetFPID()
+        items.append(dict(ref=fp.GetReference(), value=fp.GetValue(), dnp=fp.IsDNP(),
+                          excluded=fp.IsExcludedFromBOM(), noPosition=fp.IsExcludedFromPosFiles(),
+                          smd=bool(fp.GetAttributes() & k.FP_SMD),
+                          footprint=str(lib.GetLibNickname()) + ":" + str(lib.GetLibItemName()),
+                          side="B.Cu" if fp.IsFlipped() else "F.Cu",
+                          fields=dict(fp.GetFieldsText())))
+    return items
+
+
 def main():
     action, board_path, result_path, *extra = sys.argv[1:]
     b = k.LoadBoard(board_path)
@@ -232,6 +246,8 @@ def main():
         raise ValueError("KiCad 无法打开这块板")
     if action == "read":
         result = extract(b)
+    elif action == "bom":
+        result = bom_fields(b)
     elif action == "build":
         overlay = json.loads(Path(extra[0]).read_text(encoding="utf-8"))
         add_overlay(b, overlay)

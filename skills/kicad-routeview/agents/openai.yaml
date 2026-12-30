@@ -1,0 +1,4 @@
+interface:
+  display_name: "KiCad RouteView"
+  short_description: "通过实时 MCP 查看和编辑 KiCad 画布，用 RouteView 审板、核料和导出"
+  default_prompt: "用 $kicad-routeview 通过实时 MCP 检查 KiCad 当前打开的板和选区，先报告板名及选中对象，不修改或保存。"

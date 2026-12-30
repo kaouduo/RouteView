@@ -1,6 +1,60 @@
 # KiCad RouteView
 
-在本机查看 KiCad 板图、对照布局改动、叠加试走路径，确认飞线和 DRC 问题的变化。适合器件布局阶段的走线通道评估。
+读取保存的 KiCad PCB，按问题查询布线、生成可交互的审阅图、核对 LCSC 物料和导出本地生产资料。命令行、KiCad 插件和原有浏览器审阅工具使用相同的板图快照与 KiCad 子进程。
+
+## AI 调用和项目工作流
+
+从本仓库开始对话时，工作流记录在 [AGENTS.md](AGENTS.md)。[Codex 技能](skills/kicad-routeview/SKILL.md) 和 [KiCad 10 插件](kicad_plugin/README.md) 作为源码随仓库提供。仓库中的副本不会为其他工程自动启用插件或技能。
+
+**正在 KiCad 中画板时**，查看选区、移动器件、布线和打孔都通过连接编辑器的实时 MCP 完成。连接中断就停止写入，禁止用副本覆盖原板。修改默认留在画布上，由用户决定何时保存。需要单独配置 MCP，见 [KiPilot 只读配置示例与编辑约定](skills/kicad-routeview/references/kipilot.md)。现有 `ai.py` 和菜单导出读取已保存版本，无法看到画布中未保存的修改。
+
+在仓库根目录运行以下示例。将文件名换成实际路径。命令不记住板图路径，不启动 Web 服务。每次读取磁盘上的已保存版本，输出一条 UTF-8 JSON。成功时包含 `ok`、版本、板名与 SHA-256，失败时返回非零退出码和 `error`。查询成功不代表检查合格。
+
+~~~powershell
+$pcb = '.\current.kicad_pcb'
+python -X utf8 ai.py info $pcb
+python -X utf8 ai.py parts $pcb --ref U1
+python -X utf8 ai.py nets $pcb --group power --layer L4
+python -X utf8 ai.py pairs $pcb --group usb --limit 10
+python -X utf8 ai.py compare $pcb --before .\before.kicad_pcb --net RESET_L
+python -X utf8 ai.py view $pcb --layer L3 --layer L4 -o .\planes.html
+python -X utf8 ai.py view $pcb --net USB_DP --before .\before.kicad_pcb -o .\usb.html
+python -X utf8 ai.py drc $pcb --severity error
+~~~
+
+- `info` 列出实际铜层顺序、层别名、组名和统计。网络分组依据网名、网络类和图页推断，协议组可能重叠。网络查询默认省略自动命名的未接引脚。用 `--match` 匹配子串，或重复使用 `--net`、`--ref`、`--layer` 指定多个目标。列表默认 20 行，使用 `--offset` 和 `--limit` 翻页。指定明确网名或位号时会带焊盘坐标。
+- `nets` 的层筛选考虑焊盘、过孔、走线和已经填充的铜区，长度统计仍是整网。分层看 `layerMm`，单位 mm。对比按同名网络统计长度和过孔数量的增减，不判断等长改道或连通。布局变更仍可用浏览器按 UUID 和位号查看。
+- `pairs` 按 P/N、DP/DM 等命名规则识别分段，沿两极成对的同值串联 R/C 推断链路。可用 `--sections` 分段查看。环路、分叉和不能确定的配对会保留为分段或不配对。长度为平面铜线中心线累计，包含支线，圆弧采用离散近似，不含过孔桶和器件内部。差值不等于时延或阻抗。
+- `view` 生成自包含 HTML，可按层、网络和前后版本切换，拖动、滚轮缩放，点选走线、焊盘、过孔或填充铜区。网络默认联动差分链路，`--single` 只看命中网。`--no-zones` 省略铜区。`--ref` 与 `--box x1 y1 x2 y2` 只设置起始画面，文件内仍可能有画面外的工程数据。坐标为 KiCad 绝对 mm。
+- `view --inline` 面向支持 HTML 交互图的对话，生成小于 1 MB 的片段。当前宿主支持时可带着网络选择继续提问。超过大小上限时请限定层或网络，或导出独立 HTML。大板需要完整导航、器件操作、试走和 DRC 面板时仍可使用 `app.py`。
+- `info / nets / parts / pairs / compare / view` 需要 Node.js 18 或更高版本，无需安装 npm 包。交互图使用现代 Edge 或 Chrome。所有命令需要 Python 和 KiCad 10，完整环境说明见下文。
+
+## 立创 BOM 和公司库存核对
+
+~~~powershell
+python -X utf8 ai.py bom $pcb --issues
+python -X utf8 ai.py bom $pcb --match C20526
+python -X utf8 ai.py bom $pcb --format smt -o .\board-LCSC.xlsx
+~~~
+
+**只出一张表。** 对照立创导出的列顺序，以 `LCSC` 为唯一采购编号列，保留数量、型号、逐个位号、封装、标称值、厂商型号、厂商和供应商。已有独立 `库存码` 字段时在末列保留，原样输出，不查询或写入公司库存。数量按单块 PCB 计算。用 [嘉立创 BOM 格式说明](https://www.jlc.com/portal/server_guide_19337.html) 核对下单导入映射，尤其要确认 C 编号。
+
+- 默认取双面 SMD，排除 DNP、从 BOM 排除和排除坐标项。核对全板时加 `--all-parts` 纳入非贴片及排除坐标的器件，仍排除 DNP 和从 BOM 排除项。贴片坐标按 KiCad 自有设置导出，投产前核对两者的位号集合。
+- 只有 PCB 精确字段 `LCSC` 可提供 C 编号。旧字段只报告迁移提示，缺号不猜，冲突保留复核。按采购号、厂商、MPN、封装、标称值、参数和库存码等合并，相同物料按位号自然排序，单行最多 200 个位号、600 字符。不使用位号范围。不允许用部分筛选结果导出贴片表。
+- `quantity` 为纳入位号数，`total` 为合并后行数，`reviewCount` 为待复核位号数，`reviewTypes` 按本次范围列出问题。Excel 用浅橙色标记待核对行。出现提示时请先复核，不能直接下单。默认的 `bom` 查询逐位号显示 PCB 字段及问题，`summary` 覆盖全板。可加 `--issues -o .\audit.csv` 保存筛选后的明细。
+- XLSX 需 Node.js 和项目或本机 Codex 运行时中的 `@oai/artifact-tool`。选择 `.csv` 可直接用 Python 导出 UTF-8 表格。所有导出都使用新文件名。BOM 生成不联网，也不检查商城实际型号或库存。若刚在原理图修改过属性，请在 KiCad 中核对 PCB 版本。
+
+## 生产包
+
+~~~powershell
+python -X utf8 ai.py fab $pcb -o .\bare-board.zip
+python -X utf8 ai.py fab $pcb --assembly -o .\with-positions.zip
+~~~
+
+使用同一临时副本执行 DRC 和导出，保留已保存的铜区，不重新铺铜。板框无效、DRC 错误或未连接时停止。警告默认停止，已复核后可明确添加 `--allow-warnings`。输出全部启用铜层、双面阻焊与丝印、板框、Gerber 作业文件、分开的 PTH/NPTH 钻孔、报告与校验清单。导出后核对层数、孔型和文件完整性。
+
+`--assembly` 增加双面钢网和默认变体的双面 SMD 贴片坐标，坐标按 KiCad 原始方向，单位 mm，绝对原点。BOM 从上方独立命令或插件动作导出。检查 DNP 钢网开窗、工程规则、特殊孔槽、叠层、旋转角和板厂要求后再决定是否使用。该命令只生成本地 ZIP。
+
 
 ## 打开
 
@@ -108,7 +162,7 @@ JSON 使用 KiCad 绝对毫米坐标、Y 轴向下和标准铜层 ID。以下仅
 
 ```powershell
 python -m unittest discover -s tests -v
-node --test tests/model.test.cjs
+node --test tests/*.test.cjs
 ```
 
-Python 测试包含一块临时生成的两层板。它用真实 KiCad 验证正常连通、故意触碰板边的违规、源文件隔离和 ZIP 回读，不需要业务板图。未安装 KiCad 或 Shapely 时对应测试会跳过。第二行是可选的前端数据测试，只需 Node.js 18 及以上。
+Python 测试包含一块临时生成的两层板。它用真实 KiCad 验证正常连通、故意触碰板边的违规、源文件隔离和 ZIP 回读，不需要业务板图。未安装 KiCad 或 Shapely 时对应测试会跳过。另有生产包、物料导出、临时插件加载、几何查询和交互图测试。第二行运行 Node 测试。
