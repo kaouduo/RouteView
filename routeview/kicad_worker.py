@@ -117,7 +117,8 @@ def footprint(f, stack):
 
 def via_obj(v, stack):
     widths = {k.LayerName(i): mm(v.GetWidth(i)) for i in stack if v.GetLayerSet().Contains(i)}
-    result = dict(net=v.GetNetname(), at=point(v.GetPosition()), w=max(widths.values(), default=mm(v.GetWidth())),
+    w = max(widths.values()) if widths else mm(v.GetWidth(v.TopLayer()))
+    result = dict(net=v.GetNetname(), at=point(v.GetPosition()), w=w,
                   drill=mm(v.GetDrillValue()), layers=list(widths))
     if len(set(widths.values())) > 1:
         result['widths'] = widths
