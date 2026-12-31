@@ -79,5 +79,22 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(path.read_bytes(), b"old")
 
 
+    def test_custom_lcsc_field_option(self):
+        items = [item("R1", code="", fields={"LCSC Part": "C25744"}),
+                 item("R2", code="", fields={"LCSC Part #": "C25744"})]
+        res_part = audit(items, lcsc_field="LCSC Part")
+        by_ref = {r["ref"]: r for r in res_part["rows"]}
+        self.assertEqual(by_ref["R1"]["LCSC"], "C25744")
+        self.assertNotIn("legacyField", by_ref["R1"]["issues"])
+        self.assertEqual(by_ref["R2"]["LCSC"], "")
+        self.assertIn("legacyField", by_ref["R2"]["issues"])
+        self.assertIn("missingLCSC", by_ref["R2"]["issues"])
+        headers, body, _, _ = order_table(res_part["rows"])
+        self.assertIn("LCSC", headers)
+        self.assertNotIn("LCSC Part", headers)
+        self.assertEqual(parse(["bom", "x.kicad_pcb", "--lcsc-field", "LCSC Part"]).lcsc_field, "LCSC Part")
+        with self.assertRaises(ValueError):
+            audit(items, lcsc_field="")
+
 if __name__ == "__main__":
     unittest.main()

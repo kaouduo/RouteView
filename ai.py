@@ -58,6 +58,7 @@ def parse(argv):
             c.add_argument("--no-zones", action="store_true", help="省略铜区填充数据")
         if key == "bom":
             c.add_argument("--format", choices=("audit","smt"), default="audit", help="audit 按位号核对，smt 导出立创单表")
+            c.add_argument("--lcsc-field", default="LCSC", help="指定读取立创料号的 PCB 字段名，默认 LCSC")
             c.add_argument("--all-parts", action="store_true", help="smt 表额外纳入非 SMD 和不导出坐标的器件")
             c.add_argument("--issues", action="store_true", help="仅列出需要核查的器件")
         if key == "drc":
@@ -140,7 +141,7 @@ def execute(args):
                 "warningTypes": dict(Counter(v["type"] for v in report["issues"] if v["severity"]=="warning")),
                 **page(rows, args)}
     if args.command == "bom":
-        result = bom.audit(bom.extract_items(snap, tools))
+        result = bom.audit(bom.extract_items(snap, tools), lcsc_field=args.lcsc_field)
         rows = result.pop("rows")
         if args.format == "smt":
             headers, body, flagged, review = bom.order_table(rows, args.all_parts)

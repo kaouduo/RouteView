@@ -12,6 +12,36 @@ from routeview.kicad import Snapshot, Tools, run
 
 
 class ProductionGates(unittest.TestCase):
+    def test_pth_only_board_does_not_require_npth_file(self):
+        import tempfile
+        from routeview.fabrication import _drills
+        board = {
+            "layers": [{"id": "F.Cu"}, {"id": "B.Cu"}],
+            "vias": [{"layers": ["F.Cu", "B.Cu"], "drill": 0.3}],
+            "parts": [],
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            drl = folder / "board-PTH.drl"
+            drl.write_text(
+                "M48\n"
+                "; #@! TF.FileFunction,Plated,1,2,PTH\n"
+                "METRIC\n"
+                "T1C0.300\n"
+                "%\n"
+                "G90\n"
+                "T1\n"
+                "X10.000Y10.000\n"
+                "M30\n",
+                encoding="utf-8",
+            )
+            stats = _drills(folder, board)
+            self.assertEqual(stats["pth"], 1)
+            self.assertEqual(stats["npth"], 0)
+            board["parts"] = [{"pads": [{"hole": [2.0, 2.0], "npth": True}]}]
+            with self.assertRaises(RuntimeError):
+                _drills(folder, board)
+
     def test_warning_override_is_explicit_and_limited_to_warnings(self):
         board = dict(outline=[[[[0, 0], [0, 1], [1, 1]]]], unconnected=0)
         drc = dict(issues=[], links=[], errors=0, warnings=2)

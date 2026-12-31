@@ -23,7 +23,9 @@ def ref_key(ref):
     return [int(s) if s.isdigit() else s.casefold() for s in re.split(r"([0-9]+)", ref)]
 
 
-def audit(items):
+def audit(items, lcsc_field="LCSC"):
+    if not isinstance(lcsc_field, str) or not lcsc_field:
+        raise ValueError("lcsc_field 必须为非空字符串")
     refs = Counter(p["ref"].strip().upper() for p in items)
     by_code = defaultdict(list)
     rows = []
@@ -37,8 +39,8 @@ def audit(items):
             issues.append("invalidRef")
         included = not (p["dnp"] or p["excluded"])
         # Legacy keys are diagnostics only. Do not take an order code from them.
-        code = fields.get("LCSC", "").upper()
-        legacy = {v.upper() for k, v in fields.items() if k != "LCSC" and k.strip().casefold() in LEGACY}
+        code = fields.get(lcsc_field, "").upper()
+        legacy = {v.upper() for k, v in fields.items() if k != lcsc_field and k.strip().casefold() in LEGACY}
         if legacy:
             issues.append("legacyField")
         if not code:

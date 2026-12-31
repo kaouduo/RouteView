@@ -50,10 +50,19 @@ function indexBoard(b){
     n.fillLayers.add(z.layer);
   }
   const {groups,mates,rails}=classifyNets(b);
+  const chains=pairChains(b,mates);
+  const fixedGroups=new Set(['all','control','power','ground']);
+  for(const g of groups)if(!fixedGroups.has(g.key)){
+    for(const name of [...g.names]){
+      const chain=chains.get(name);
+      if(!chain)continue;
+      for(const member of [...chain.a,...chain.b])g.names.add(member);
+    }
+  }
   for(const g of groups)if(g.key!=='all'){
     for(const name of g.names)b.netMap.get(name).groups.push(g.key);
   }
-  return {board:b,groups,mates,rails,chains:pairChains(b,mates)};
+  return {board:b,groups,mates,rails,chains};
 }
 
 function pin(p){
